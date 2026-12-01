@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TikTok Username Hunter</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#090d13;color:#f4f6fa;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:850px;margin:auto}.top{display:flex;justify-content:flex-start;margin-bottom:18px}
+.logo{direction:ltr;text-align:left;color:#ff3434;font:900 17px/1.3 ui-monospace,monospace;white-space:pre;text-shadow:0 0 12px #f33;background:#160b0d;border:1px solid #76252b;border-radius:12px;padding:12px}
+h1{text-align:center;font-size:24px;margin:8px 0}.sub{text-align:center;color:#aab4c5;margin:0 0 18px}
+.panel{background:#151d2a;border:1px solid #29364b;border-radius:16px;padding:16px;margin:14px 0}
+.controls{display:flex;gap:9px;align-items:end;flex-wrap:wrap}
+label{display:grid;gap:6px;color:#cbd5e1;font-size:13px}
+select,button,input{font:inherit;border-radius:10px;padding:11px;border:1px solid #35445b;background:#0d1420;color:#fff}
+button{cursor:pointer;background:#2563eb;border:0;font-weight:700}button.secondary{background:#354258}button:disabled{opacity:.5;cursor:not-allowed}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.stat{padding:8px 11px;background:#0d1420;border-radius:10px;color:#cbd5e1}
+#results{display:grid;gap:8px}.item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#0d1420;border:1px solid #2b374a;border-radius:11px;padding:10px}
+.name{font:700 16px ui-monospace,monospace;direction:ltr}.status{font-size:12px;font-weight:700}.unknown{color:#fbbf24}.available{color:#4ade80}.taken{color:#f87171}
+.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:12px;padding:7px 9px}.green{background:#166534}.red{background:#991b1b}.yellow{background:#854d0e}
+.notice{font-size:13px;line-height:1.7;color:#fbbf24}.empty{color:#9aa7ba;text-align:center;padding:25px}
+</style></head>
+<body><main>
+<div class="top"><pre class="logo">
+|\\    |  |----.
+| \\   |  |    |
+|  \\  |  |    |
+|   \\ |  |----'
+|    \\|  |    |
+|    /|  |    |
+|   / |  |----'</pre></div>
+<h1>TikTok Username Hunter</h1>
+<p class="sub">مولّد اقتراحات رباعية وشبه ثلاثية مع متابعة حالة كل اسم</p>
+
+<section class="panel">
+<div class="controls">
+<label>نوع الاقتراح<select id="mode"><option value="mix">رباعي + شبه ثلاثي</option><option value="quad">رباعي</option><option value="near">شبه ثلاثي</option></select></label>
+<label>عدد الدفعة<select id="batch"><option>100</option><option selected>500</option><option>1000</option><option>5000</option></select></label>
+<button id="generate">توليد أسماء</button>
+<button class="secondary" id="clear">مسح القائمة</button>
+</div>
+<p class="notice">تنبيه: لا يوجد اتصال تلقائي بتيك توك في هذه النسخة. افتح صفحة الاسم للتحقق يدوياً، ثم علّمه متوفراً أو محجوزاً. عدم ظهور صفحة لا يثبت وحده أن الاسم متاح.</p>
+</section>
+
+<section class="panel">
+<div class="stats">
+<span class="stat">الإجمالي: <b id="total">0</b></span>
+<span class="stat">متوفر (تأكيدك): <b id="avail">0</b></span>
+<span class="stat">محجوز (تأكيدك): <b id="taken">0</b></span>
+<span class="stat">غير متحقق: <b id="unknown">0</b></span>
+</div>
+<div class="controls" style="margin-bottom:12px">
+<label>عرض<select id="filter"><option value="all">الكل</option><option value="available">المتوفرة</option><option value="taken">المحجوزة</option><option value="unknown">غير المتحقق منها</option></select></label>
+<button class="secondary" id="copy">نسخ الأسماء الظاهرة</button>
+<button class="secondary" id="download">تنزيل CSV</button>
+</div>
+<div id="results"><div class="empty">اضغط «توليد أسماء» للبدء</div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), letters="abcdefghijklmnopqrstuvwxyz", digits="0123456789", chars=letters+digits;
+let entries=[], known=new Set();
+const pick=s=>s[Math.floor(Math.random()*s.length)];
+function makeName(mode){
+ const kind=mode==="mix"?(Math.random()<.55?"quad":"near"):mode;
+ if(kind==="quad"){
+   let a=Array.from({length:4},()=>pick(chars));
+   if(Math.random()<.35)a[Math.floor(Math.random()*4)]=pick("._");
+   return a.join("");
+ }
+ let a=Array.from({length:3},()=>pick(chars));
+ a.splice(Math.floor(Math.random()*4),0,pick("._"));
+ return a.join("");
+}
+function counts(){
+ $("total").textContent=entries.length;
+ $("avail").textContent=entries.filter(x=>x.status==="available").length;
+ $("taken").textContent=entries.filter(x=>x.status==="taken").length;
+ $("unknown").textContent=entries.filter(x=>x.status==="unknown").length;
+}
+function render(){
+ counts();
+ const f=$("filter").value, shown=entries.filter(x=>f==="all"||x.status===f);
+ $("results").innerHTML=shown.length?shown.map(x=>{
+  const label=x.status==="available"?"متوفر (تم تأكيده يدوياً)":x.status==="taken"?"محجوز (تم تأكيده يدوياً)":"غير متحقق";
+  return `<div class="item"><div><div class="name">${x.name}</div><div class="status ${x.status}">${label}</div></div>
+  <div class="actions"><button class="yellow" data-open="${x.name}">فتح تيك توك</button><button class="green" data-status="available" data-name="${x.name}">متوفر</button><button class="red" data-status="taken" data-name="${x.name}">محجوز</button></div></div>`;
+ }).join(""):'<div class="empty">لا توجد أسماء في هذا التصنيف</div>';
+ $("results").querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>window.open("https://www.tiktok.com/@"+encodeURIComponent(b.dataset.open),"_blank","noopener"));
+ $("results").querySelectorAll("[data-status]").forEach(b=>b.onclick=()=>{const e=entries.find(x=>x.name===b.dataset.name);if(e)e.status=b.dataset.status;render()});
+}
+$("generate").onclick=()=>{
+ const n=Number($("batch").value), mode=$("mode").value;let tries=0, added=0;
+ while(added<n && tries<n*20){tries++;const name=makeName(mode);if(known.has(name))continue;known.add(name);entries.unshift({name,status:"unknown"});added++}
+ render();
+};
+$("clear").onclick=()=>{entries=[];known.clear();render()};
+$("filter").onchange=render;
+$("copy").onclick=async()=>{const f=$("filter").value;const list=entries.filter(x=>f==="all"||x.status===f).map(x=>x.name);await navigator.clipboard.writeText(list.join("\n"));$("copy").textContent="تم النسخ";setTimeout(()=>$("copy").textContent="نسخ الأسماء الظاهرة",1000)};
+$("download").onclick=()=>{
+ const rows=[["username","status"],...entries.map(x=>[x.name,x.status])];
+ const csv=rows.map(r=>r.join(",")).join("\n");
+ const a=document.createElement("a"),u=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.href=u;a.download="username-list.csv";a.click();URL.revokeObjectURL(u);
+};
+render();
+</script></body></html>
