@@ -6,9 +6,9 @@ const path = require("path");
 const root = __dirname;
 const port = process.env.PORT || 3000;
 
-async function checkUsername(username) {
+async function inspect(username) {
   if (!/^[a-zA-Z0-9._]{2,24}$/.test(username)) {
-    return { status: "unknown", message: "صيغة غير صالحة" };
+    return { status: "unknown", reason: "Invalid username" };
   }
 
   try {
@@ -19,52 +19,65 @@ async function checkUsername(username) {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
           "Accept": "text/html"
         },
-        signal: AbortSignal.timeout(10000)
+        signal: AbortSignal.timeout(12000)
       }
     );
 
     const html = await response.text();
 
-    if (response.status === 404 ||
-        /Couldn't find this account|Couldn't find this user/i.test(html)) {
-      return { status: "available", message: "متاح مبدئياً" };
-    }
-
     const escaped = username.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
     const profileFound = new RegExp(
       `"uniqueId"\\s*:\\s*"${escaped}"`,
       "i"
     ).test(html);
 
+    let status = "unknown";
+    let reason = "Response does not prove account status";
+
     if (response.ok && profileFound) {
-      return { status: "taken", message: "محجوز" };
+      status = "taken";
+      reason = "Matching profile identifier found";
     }
 
-    return { status: "unknown", message: "تعذر التأكد" };
+    return {
+      username,
+      httpStatus: response.status,
+      profileFound,
+      status,
+      reason,
+      pageLength: html.length
+    };
 
-  } catch {
-    return { status: "unknown", message: "تعذر الاتصال" };
+  } catch (error) {
+    return {
+      username,
+      status: "unknown",
+      reason: error.name === "TimeoutError"
+        ? "Request timeout"
+        : error.message
+    };
   }
 }
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
 
-  if (url.pathname === "/api/check") {
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Cache-Control", "no-store");
-
+  if (url.pathname === "/api/inspect") {
     const username = url.searchParams.get("username") || "";
-    const result = await checkUsername(username);
+    const result = await inspect(username);
 
-    res.writeHead(200);
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    });
+
     return res.end(JSON.stringify(result));
   }
 
-  const pathname = decodeURIComponent(url.pathname);
   const file = path.resolve(
     root,
-    pathname === "/" ? "index.html" : "." + pathname
+    url.pathname === "/" ? "index.html" : "." + decodeURIComponent(url.pathname)
   );
 
   if (!file.startsWith(root + path.sep) &&
